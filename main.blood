@@ -1,0 +1,91 @@
+namespace turnguard
+
+struct Caller {
+    policy: Policy
+    state: State = State {}
+}
+
+fn Caller.send(mut c: Caller, kind: str, text: str, gen: u64, at: u64, mut log: str) {
+    let cmds = step(c.policy, mut c.state, Event { kind: kind.clone(), text: text.clone(), gen, at })
+    for cmd in cmds {
+        match cmd.kind {
+            "speak" => log.push("  agent   : ${cmd.text}\n"),
+            "stop" => log.push("  (agent stops talking)\n"),
+            "commit" => log.push("  >>> BOOKING COMMITTED: ${cmd.text}\n"),
+            "ignored" if kind == "final" => log.push("  (ignored: ${cmd.text})\n"),
+            "dropped" => log.push("  (dropped: ${cmd.text})\n"),
+            _ => {}
+        }
+    }
+}
+
+fn Caller.says(mut c: Caller, text: str, mut log: str) {
+    log.push("  caller  : $text\n")
+    c.send("partial", text, 0, 0, mut log)
+    c.send("final", text, 0, 0, mut log)
+}
+
+/// The scripted call both policies hear.
+pub fn scenario(p: Policy) -> str {
+    let c = Caller { policy: p }
+    let log = ""
+    c.says("I need Tuesday at 3 pm", mut log)
+    c.says("mm hmm", mut log)
+    // The caller talks before the details have played.
+    c.says("yes", mut log)
+    log.push("  (the agent finishes its sentence)\n")
+    c.send("done", "", c.state.gen, 0, mut log)
+    c.says("yes", mut log)
+    log
+}
+
+fn bench() -> str needs { std.sys.Clock } {
+    let rounds: u64 = 100_000
+    let p = Policy {}
+    let start = std.sys.Clock.now()
+    let commits: u64 = 0
+    for _ in 0..rounds {
+        let s = State {}
+        let _ = step(p, mut s, Event { kind: "final", text: "tuesday at 3 pm" })
+        let _ = step(p, mut s, Event { kind: "partial", text: "mm hmm" })
+        let _ = step(p, mut s, Event { kind: "done", gen: s.gen })
+        for cmd in step(p, mut s, Event { kind: "final", text: "yes" }) {
+            if cmd.kind == "commit" { commits += 1 }
+        }
+    }
+    let ns = std.sys.Clock.now() - start
+    "${rounds * 4} events, $commits bookings, ${ns / (rounds * 4)} ns per event\n"
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let command = if args.len() > 0 { args[0].clone() } else { "demo" }
+    match command {
+        "demo" => {
+            std.sys.Stdio.write_out("Naive voice loop\n${scenario(Policy.naive())}\n")?
+            std.sys.Stdio.write_out("With TurnGuard\n${scenario(Policy {})}")?
+            0
+        }
+        "bench" => {
+            std.sys.Stdio.write_out(bench())?
+            0
+        }
+        "audit" if args.len() == 2 => {
+            try {
+                let findings = audit(parse_log(std.sys.Fs.read_text(args[1])?)?)
+                for f in findings { std.sys.Stdio.write_out("line ${f.line}: ${f.code}: ${f.detail}\n")? }
+                std.sys.Stdio.write_out("${findings.len()} finding(s)\n")?
+                if findings.is_empty() { 0 } else { 1 }
+            } catch {
+                e => {
+                    std.sys.Stdio.eprintln("turnguard: cannot read ${args[1]}")
+                    2
+                }
+            }
+        }
+        _ => {
+            std.sys.Stdio.eprintln("usage: turnguard [demo | bench | audit FILE.jsonl]")
+            2
+        }
+    }
+}

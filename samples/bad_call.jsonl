@@ -1,0 +1,6 @@
+{"kind":"speak","gen":1,"text":"Just to confirm, Tuesday at 3 PM. Should I book it?","details_end":33}
+{"kind":"user","text":"mm hmm"}
+{"kind":"stop","gen":1}
+{"kind":"user","text":"yes"}
+{"kind":"commit","text":"Tuesday at 3 PM"}
+{"kind":"done","gen":1}

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TurnGuard voice agent</title>
+<style>
+  :root { color-scheme: light dark; --line: #8884; --accent: #c0392b; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { margin-bottom: 0; }
+  p.sub { margin-top: .25rem; opacity: .75; }
+  .row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin: 1rem 0; }
+  button, input[type=text] { font: inherit; padding: .4rem .8rem; }
+  #typed { display: flex; gap: .5rem; }
+  #text { flex: 1; min-width: 0; }
+  #log { list-style: none; padding: .75rem; border: 1px solid var(--line); border-radius: 8px; height: 22rem; overflow: auto; }
+  #log li { margin: .25rem 0; }
+  .agent::before { content: "Agent: "; font-weight: 600; }
+  .caller::before { content: "You: "; font-weight: 600; }
+  .note { opacity: .6; font-size: .85em; }
+  .commit { color: var(--accent); font-weight: 700; }
+</style>
+<h1>TurnGuard</h1>
+<p class="sub">A voice booking agent that only books what you actually heard. The turn logic is written in Blood and runs here as WebAssembly.</p>
+<div class="row">
+  <button id="mic">Start microphone</button>
+  <button id="reset">Reset</button>
+  <label><input id="guard" type="checkbox" checked> Guards on</label>
+</div>
+<p>Booking: <strong id="booking">nothing yet</strong></p>
+<ul id="log" aria-live="polite"></ul>
+<form id="typed">
+  <input id="text" type="text" autocomplete="off" aria-label="Type instead of speaking" placeholder='Or type: "Tuesday at 3 pm"'>
+  <button>Send</button>
+</form>
+<p class="sub">Try: say "Tuesday at 3 pm", then "yes" while the agent is still reading it back. Turn the guards off and try again. Headphones give the best results.</p>
+<script type="module" src="./app.js"></script>
+</html>

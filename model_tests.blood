@@ -1,0 +1,165 @@
+namespace turnguard
+
+// Model checking: every order of up to five caller turns, playback callbacks and
+// late callbacks, run through the real `step`. The `World` records what the
+// caller actually heard, independently of what the engine believes.
+
+const TURNS: u64 = 8
+
+const UNHEARD_COMMIT: u64 = 1
+const DOUBLE_COMMIT: u64 = 2
+const FALSE_BARGE_IN: u64 = 4
+
+@derive(Eq, Hash)
+pub struct World {
+    pub engine: State = State {}
+    pub turns: u64 = 0
+    pub playing: bool = false
+    pub gen: u64 = 0
+    pub details_end: u64 = 0
+    pub slot: u64 = 0
+    pub heard_slot: u64 = 0
+    pub last_commit: u64 = 0
+    pub broken: u64 = 0
+    pub stops: u64 = 0
+}
+
+@derive(Copy, Eq, Hash)
+pub enum Act {
+    Tuesday,
+    Friday,
+    Yes,
+    No,
+    MmHmm,
+    PlayDetails,
+    PlayAll,
+    LateDone,
+}
+
+fn World.apply(mut w: World, cmds: Vec<Command>) {
+    for c in cmds {
+        match c.kind {
+            "speak" => {
+                w.playing = true
+                w.gen = c.gen
+                w.details_end = c.details_end
+                w.slot = c.slot
+            }
+            "stop" => {
+                w.playing = false
+                w.stops += 1
+            }
+            "commit" => {
+                if c.slot != w.heard_slot { w.broken |= UNHEARD_COMMIT }
+                if c.slot == w.last_commit { w.broken |= DOUBLE_COMMIT }
+                w.last_commit = c.slot
+            }
+            _ => {}
+        }
+    }
+}
+
+fn World.caller(mut w: World, p: Policy, text: str) {
+    w.turns += 1
+    w.apply(step(p, mut w.engine, Event { kind: "partial", text: text.clone() }))
+    w.apply(step(p, mut w.engine, Event { kind: "final", text: text.clone() }))
+}
+
+@derive(Copy)
+pub struct Booking {
+    pub policy: Policy
+}
+
+impl verify.Named<Act> for Booking {
+    fn action_name(_m: Self, a: Act) -> str {
+        match a {
+            .Tuesday => "caller: tuesday at 3 pm",
+            .Friday => "caller: friday",
+            .Yes => "caller: yes",
+            .No => "caller: no",
+            .MmHmm => "caller: mm hmm",
+            .PlayDetails => "audio: details played",
+            .PlayAll => "audio: finished",
+            .LateDone => "audio: late callback from the previous reply",
+        }
+    }
+}
+
+impl verify.Model<World, Act> for Booking {
+    fn init(_m: Self, mut out: Vec<World>) {
+        out.push(World {})
+    }
+    fn actions(_m: Self, s: World, mut out: Vec<Act>) {
+        if s.turns < TURNS {
+            out.push(.Tuesday)
+            out.push(.Friday)
+            out.push(.Yes)
+            out.push(.No)
+            out.push(.MmHmm)
+        }
+        if s.playing {
+            out.push(.PlayDetails)
+            out.push(.PlayAll)
+        }
+        if s.gen > 0 { out.push(.LateDone) }
+    }
+    fn step(m: Self, s: World, a: Act) -> Option<World> {
+        let w = s.clone()
+        let p = m.policy
+        match a {
+            .Tuesday => w.caller(p, "tuesday at 3 pm"),
+            .Friday => w.caller(p, "friday"),
+            .Yes => w.caller(p, "yes"),
+            .No => w.caller(p, "no"),
+            .MmHmm => {
+                w.stops = 0
+                w.caller(p, "mm hmm")
+                if w.stops > 0 { w.broken |= FALSE_BARGE_IN }
+            }
+            .PlayDetails => {
+                if w.slot != 0 { w.heard_slot = w.slot }
+                w.apply(step(p, mut w.engine, Event { kind: "progress", gen: w.gen, at: w.details_end }))
+            }
+            .PlayAll => {
+                if w.slot != 0 { w.heard_slot = w.slot }
+                w.playing = false
+                w.apply(step(p, mut w.engine, Event { kind: "done", gen: w.gen }))
+            }
+            .LateDone => w.apply(step(p, mut w.engine, Event { kind: "done", gen: w.gen - 1 })),
+        }
+        w.stops = 0
+        .Some(w.clone())
+    }
+    fn check(_m: Self, s: World, mut broken: Vec<verify.FailureId>) {
+        if s.broken & UNHEARD_COMMIT != 0 { broken.push(verify.FailureId.invariant("booking", .Custom("unheard-commit"))) }
+        if s.broken & DOUBLE_COMMIT != 0 { broken.push(verify.FailureId.invariant("booking", .Custom("double-commit"))) }
+        if s.broken & FALSE_BARGE_IN != 0 { broken.push(verify.FailureId.invariant("booking", .Custom("false-barge-in"))) }
+    }
+}
+
+fn explore(p: Policy) -> verify.Proof<Act> {
+    verify.spec<Booking, World, Act>(Booking { policy: p }).try_explore(.{ name: "turns" }).verdict
+}
+
+test "no interleaving books unheard, books twice, or stops for mm hmm" {
+    let proof = explore(Policy {})
+    if proof is .Proved { stats: .Graph { states, edges, .. } } { dbg("proved: $states states, $edges transitions") }
+    assert proof is .Proved { .. }
+}
+
+test "removing the commit gate is caught" {
+    let proof = explore(Policy { commit_gate: false })
+    let assert .Violated { witness: .Trace { steps, .. }, .. } = proof
+    // The shortest call that breaks it.
+    for a in steps { dbg(Booking.action_name(Booking { policy: Policy {} }, a)) }
+}
+
+test "removing the stale-callback guard is caught" {
+    let proof = explore(Policy { drop_stale: false })
+    assert proof is .Violated { .. }
+}
+
+test "removing the backchannel guard is caught" {
+    let proof = explore(Policy { backchannel: false })
+    assert proof is .Violated { .. }
+}

@@ -1,0 +1,153 @@
+namespace turnguard
+
+// Small rule-based understanding for the booking demo. A real product would put
+// an LLM or an intent model here; the turn rules in engine.blood don't change.
+
+/// Lower-cased words of an utterance, punctuation removed. "3:00 p.m." -> ["3", "pm"].
+pub fn words(text: str) -> Vec<str> {
+    let clean = std.text.ascii_lower_str(text)
+        .replace("p.m.", "pm")
+        .replace("a.m.", "am")
+        .replace(":00", "")
+        .replace("-", " ")
+        .replace(",", " ")
+        .replace(".", " ")
+        .replace("?", " ")
+        .replace("!", " ")
+    let out: Vec<str> = []
+    for w in clean.split(" ") {
+        if !w.is_empty() { out.push(w.clone()) }
+    }
+    out
+}
+
+pub fn is_filler(w: str) -> bool {
+    match w {
+        "mm" | "mhm" | "mmhmm" | "hmm" | "hm" | "uh" | "um" | "huh" | "ah" | "oh" => true,
+        "yeah" | "yes" | "yep" | "ok" | "okay" | "right" | "sure" | "cool" | "great" => true,
+        _ => false,
+    }
+}
+
+/// "mm hmm", "okay", or nothing at all: the listener is following, not taking the turn.
+pub fn is_backchannel(text: str) -> bool {
+    for w in words(text) {
+        if !is_filler(w) { return false }
+    }
+    true
+}
+
+pub fn is_yes(text: str) -> bool {
+    let yes = false
+    for w in words(text) {
+        match w {
+            "no" | "not" | "don't" | "dont" | "stop" | "wait" | "cancel" => { return false }
+            "yes" | "yeah" | "yep" | "sure" | "ok" | "okay" | "correct" | "confirm" | "book" => { yes = true }
+            _ => {}
+        }
+    }
+    yes
+}
+
+pub fn is_no(text: str) -> bool {
+    for w in words(text) {
+        match w {
+            "no" | "nope" | "don't" | "dont" | "cancel" | "wrong" => { return true }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// 1 = Monday .. 7 = Sunday, 0 = no day heard. The last one named wins ("not Tuesday, Friday").
+pub fn day_of(text: str) -> u64 {
+    let day: u64 = 0
+    for w in words(text) {
+        match w {
+            "monday" => { day = 1 }
+            "tuesday" => { day = 2 }
+            "wednesday" => { day = 3 }
+            "thursday" => { day = 4 }
+            "friday" => { day = 5 }
+            "saturday" => { day = 6 }
+            "sunday" => { day = 7 }
+            _ => {}
+        }
+    }
+    day
+}
+
+pub fn day_name(day: u64) -> str {
+    match day {
+        1 => "Monday",
+        2 => "Tuesday",
+        3 => "Wednesday",
+        4 => "Thursday",
+        5 => "Friday",
+        6 => "Saturday",
+        7 => "Sunday",
+        _ => "",
+    }
+}
+
+fn number_of(w: str) -> u64 {
+    match w {
+        "one" => 1,
+        "two" => 2,
+        "three" => 3,
+        "four" => 4,
+        "five" => 5,
+        "six" => 6,
+        "seven" => 7,
+        "eight" => 8,
+        "nine" => 9,
+        "ten" => 10,
+        "eleven" => 11,
+        "twelve" | "noon" => 12,
+        _ => std.num.parse_u64(w) ?? 0,
+    }
+}
+
+/// The hour on a 24-hour clock (1..23), 0 = none. Bare 1..7 means afternoon.
+pub fn hour_of(text: str) -> u64 {
+    let ws = words(text)
+    let hour: u64 = 0
+    for i in 0..ws.len() {
+        let w = ws[i].clone()
+        let suffix = if i + 1 < ws.len() { ws[i + 1].clone() } else { "" }
+        let n: u64 = 0
+        let half = suffix
+        if w.ends_with("pm") && w.len() > 2 {
+            n = number_of(w[0..w.len() - 2])
+            half = "pm"
+        } else if w.ends_with("am") && w.len() > 2 {
+            n = number_of(w[0..w.len() - 2])
+            half = "am"
+        } else {
+            n = number_of(w)
+        }
+        if n >= 1 && n <= 12 {
+            if half == "pm" || (half != "am" && n <= 7) {
+                hour = if n == 12 { 12 } else { n + 12 }
+            } else {
+                hour = if n == 12 && half == "am" { 0 } else { n }
+            }
+        }
+    }
+    hour
+}
+
+pub fn hour_name(hour: u64) -> str {
+    let h = if hour % 12 == 0 { 12 } else { hour % 12 }
+    let half = if hour >= 12 { "PM" } else { "AM" }
+    "$h $half"
+}
+
+/// True when three or more words of `heard` appear in a row in what the agent is
+/// saying: the microphone picking up the speaker.
+pub fn is_echo(heard: str, saying: str) -> bool {
+    let h = words(heard)
+    if h.len() < 3 { return false }
+    let hay = " ${std.text.join(words(saying), " ")} "
+    hay.contains(" ${std.text.join(h, " ")} ")
+}

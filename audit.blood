@@ -1,0 +1,111 @@
+namespace turnguard
+
+// Audit a call log from any voice agent (Vapi, Retell, LiveKit, Pipecat, your
+// own) once it is converted to one JSON object per line:
+//   {"kind":"speak","gen":1,"text":"...","details_end":34}
+//   {"kind":"progress","gen":1,"at":34}
+//   {"kind":"done","gen":1}
+//   {"kind":"user","text":"yes"}
+//   {"kind":"stop","gen":1}
+//   {"kind":"commit","text":"Tuesday at 3 PM"}
+
+@derive(std.Json)
+pub struct LogLine {
+    pub kind: str
+    pub text: str = ""
+    pub gen: u64 = 0
+    pub at: u64 = 0
+    pub details_end: u64 = 0
+}
+
+@derive(std.Json)
+pub struct Finding {
+    pub line: u64
+    pub code: str
+    pub detail: str
+}
+
+struct Call {
+    gen: u64 = 0
+    playing: bool = false
+    reply: str = ""
+    details_end: u64 = 0
+    heard_details: bool = false
+    approved: bool = false
+    last_commit: str = ""
+    backchannel_only: bool = false
+    interrupting: str = ""
+}
+
+pub fn audit(lines: Vec<LogLine>) -> Vec<Finding> {
+    let c = Call {}
+    let found: Vec<Finding> = []
+    for i in 0..lines.len() {
+        let e = lines[i].clone()
+        let line = i + 1
+        match e.kind {
+            "speak" => {
+                c.gen = e.gen
+                c.playing = true
+                c.reply = e.text.clone()
+                c.details_end = e.details_end
+                if e.details_end > 0 {
+                    c.heard_details = false
+                    c.approved = false
+                }
+                c.backchannel_only = false
+                c.interrupting = ""
+            }
+            "progress" | "done" => {
+                if !c.playing || e.gen != c.gen {
+                    found.push(Finding { line, code: "stale_audio", detail: "audio from cancelled turn ${e.gen} was still played" })
+                    continue
+                }
+                if !c.interrupting.is_empty() {
+                    found.push(Finding { line, code: "talked_over", detail: "agent kept talking after the caller said '${c.interrupting}'" })
+                    c.interrupting = ""
+                }
+                if c.details_end > 0 && (e.kind == "done" || e.at >= c.details_end) { c.heard_details = true }
+                if e.kind == "done" { c.playing = false }
+            }
+            "user" => {
+                c.backchannel_only = c.playing && is_backchannel(e.text)
+                if c.heard_details && is_yes(e.text) {
+                    c.approved = true
+                } else if is_no(e.text) || day_of(e.text) != 0 || hour_of(e.text) != 0 {
+                    c.approved = false
+                }
+                if c.playing && !is_backchannel(e.text) && !is_echo(e.text, c.reply) {
+                    c.interrupting = e.text.clone()
+                }
+            }
+            "stop" => {
+                if c.backchannel_only {
+                    found.push(Finding { line, code: "false_barge_in", detail: "agent stopped for a backchannel such as 'mm hmm'" })
+                }
+                c.playing = false
+                c.interrupting = ""
+            }
+            "commit" => {
+                if !c.approved {
+                    found.push(Finding { line, code: "unheard_commit", detail: "committed '${e.text}' without a yes given after the details were played" })
+                }
+                if c.last_commit == e.text {
+                    found.push(Finding { line, code: "double_commit", detail: "committed '${e.text}' twice" })
+                }
+                c.last_commit = e.text.clone()
+            }
+            _ => found.push(Finding { line, code: "unknown_kind", detail: "unknown kind '${e.kind}'" }),
+        }
+    }
+    found
+}
+
+pub fn parse_log(text: str) -> Vec<LogLine> fails { std.json.Bad } {
+    let out: Vec<LogLine> = []
+    for line in text.lines() {
+        if line.trim().is_empty() { continue }
+        out.push(std.json.decode<LogLine>(line)?)
+    }
+    out
+}

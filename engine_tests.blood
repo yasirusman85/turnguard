@@ -1,0 +1,139 @@
+namespace turnguard
+
+fn send(p: Policy, mut s: State, kind: str, text: str, gen: u64, at: u64) -> Vec<Command> {
+    step(p, mut s, Event { kind: kind.clone(), text: text.clone(), gen, at })
+}
+
+fn has(cmds: Vec<Command>, kind: str) -> bool {
+    for c in cmds {
+        if c.kind == kind { return true }
+    }
+    false
+}
+
+/// A call that has reached the read-back of Tuesday at 3 PM.
+fn reading_back(p: Policy) -> State {
+    let s = State {}
+    let _ = send(p, mut s, "final", "tuesday at 3 pm", 0, 0)
+    s
+}
+
+test "understands days and times" {
+    assert day_of("not Tuesday, Friday") == 5
+    assert hour_of("at 3 p.m.") == 15
+    assert hour_of("3:00 PM please") == 15
+    assert hour_of("half of 3pm") == 15
+    assert hour_of("eleven") == 11
+    assert hour_of("hello") == 0
+    assert is_backchannel("Mm-hmm.")
+    assert !is_backchannel("wait")
+    assert is_yes("yes please")
+    assert !is_yes("no, don't book it")
+}
+
+test "mm hmm does not stop the agent" {
+    let p = Policy {}
+    let s = reading_back(p)
+    let cmds = send(p, mut s, "partial", "mm hmm", 0, 0)
+    assert !has(cmds, "stop")
+    assert s.speaking
+}
+
+test "a real interruption stops the agent and keeps only what was heard" {
+    let p = Policy {}
+    let s = reading_back(p)
+    let _ = send(p, mut s, "progress", "", s.gen, 15)
+    let cmds = send(p, mut s, "partial", "friday instead", 0, 0)
+    assert has(cmds, "stop")
+    assert cmds[1].kind == "heard"
+    assert cmds[1].text == "Just to confirm"
+}
+
+test "yes before the details were played does not book" {
+    let p = Policy {}
+    let s = reading_back(p)
+    let cmds = send(p, mut s, "final", "yes", 0, 0)
+    assert !has(cmds, "commit")
+    assert s.booked == 0
+}
+
+test "yes over the tail of the question books, once the details were played" {
+    let p = Policy {}
+    let s = reading_back(p)
+    let _ = send(p, mut s, "progress", "", s.gen, s.details_end)
+    let cmds = send(p, mut s, "final", "yes", 0, 0)
+    assert has(cmds, "commit")
+    assert s.booked == slot_of(2, 15)
+}
+
+test "a second yes does not book twice" {
+    let p = Policy {}
+    let s = reading_back(p)
+    let _ = send(p, mut s, "done", "", s.gen, 0)
+    let _ = send(p, mut s, "final", "yes", 0, 0)
+    let cmds = send(p, mut s, "final", "yes", 0, 0)
+    assert !has(cmds, "commit")
+}
+
+test "a correction needs a new read-back" {
+    let p = Policy {}
+    let s = reading_back(p)
+    let _ = send(p, mut s, "done", "", s.gen, 0)
+    let _ = send(p, mut s, "final", "actually friday", 0, 0)
+    let cmds = send(p, mut s, "final", "yes", 0, 0)
+    assert !has(cmds, "commit")
+}
+
+test "a late playback callback cannot arm the new read-back" {
+    let p = Policy {}
+    let s = reading_back(p)
+    let old = s.gen
+    let _ = send(p, mut s, "final", "friday", 0, 0)
+    let late = send(p, mut s, "done", "", old, 0)
+    assert has(late, "dropped")
+    assert s.armed == 0
+}
+
+test "a model reply for a cancelled turn is never spoken" {
+    let p = Policy {}
+    let s = reading_back(p)
+    let cmds = send(p, mut s, "reply", "Your Tuesday slot is ready.", 0, 0)
+    assert has(cmds, "dropped")
+    assert !has(cmds, "speak")
+}
+
+test "the agent's own voice in the microphone is ignored" {
+    let p = Policy {}
+    let s = reading_back(p)
+    let cmds = send(p, mut s, "partial", "to confirm Tuesday at", 0, 0)
+    assert !has(cmds, "stop")
+}
+
+test "the scripted call: naive books unheard, guarded waits until it was heard" {
+    let naive = scenario(Policy.naive())
+    let guarded = scenario(Policy {})
+    assert naive.find("BOOKING COMMITTED")? < naive.find("finishes its sentence")?
+    assert guarded.find("BOOKING COMMITTED")? > guarded.find("finishes its sentence")?
+}
+
+test "audit flags an unheard commit and a false barge-in" {
+    let log = """
+    {"kind":"speak","gen":1,"text":"Just to confirm, Tuesday. Book it?","details_end":25}
+    {"kind":"user","text":"mm hmm"}
+    {"kind":"stop","gen":1}
+    {"kind":"commit","text":"Tuesday"}
+    {"kind":"done","gen":1}
+    """
+    let found = audit(parse_log(log)?)
+    assert found.len() == 3
+    assert found[0].code == "false_barge_in"
+    assert found[1].code == "unheard_commit"
+    assert found[2].code == "stale_audio"
+}
+
+test "the browser boundary round-trips JSON" {
+    let req = std.json.encode(Request { state: State {}, policy: Policy {}, event: Event { kind: "final", text: "tuesday at 3 pm" } })
+    let res = std.json.decode<Response>(handle(req)?)?
+    assert res.state.day == 2
+    assert res.commands[0].kind == "speak"
+}

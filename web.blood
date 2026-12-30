@@ -1,0 +1,35 @@
+namespace turnguard
+
+// The browser boundary: JSON in, JSON out. The page keeps the state and passes
+// it back on each event, so the engine stays a pure function.
+
+@derive(std.Json)
+pub struct Request {
+    pub state: State
+    pub policy: Policy
+    pub event: Event
+}
+
+@derive(std.Json)
+pub struct Response {
+    pub state: State
+    pub commands: Vec<Command>
+}
+
+pub fn handle(json: str) -> str fails { std.json.Bad } {
+    let req = std.json.decode<Request>(json)?
+    let state = req.state.clone()
+    let commands = step(req.policy, mut state, req.event)
+    std.json.encode(Response { state: state.clone(), commands: commands.clone() })
+}
+
+/// Writes the response into `out` and returns its length, -1 for bad input,
+/// -2 when `out` is too small.
+@export("tg_step") pub fn tg_step(input: [u8], mut out: [u8]) -> i32 {
+    let text = std.text.from_utf8_slice(input) ?? ""
+    let reply = handle(text) ?? ""
+    if reply.is_empty() { return -1 }
+    if reply.len() > out.len() { return -2 }
+    for i in 0..reply.len() { out[i] = reply.byte(i) }
+    reply.len().to_i32()
+}

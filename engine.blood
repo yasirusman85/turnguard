@@ -1,0 +1,211 @@
+namespace turnguard
+
+// The turn engine: a pure function from (state, event) to (state, commands).
+// It does no I/O, so the same code runs natively, in the browser as
+// WebAssembly, and inside the model checker.
+
+/// Which guards are on. `Policy.naive()` is how a basic voice loop behaves.
+@derive(Copy, Eq, Hash, std.Json)
+pub struct Policy {
+    /// "mm hmm" does not stop the agent.
+    pub backchannel: bool = true
+    /// Playback callbacks and model replies from a cancelled turn are dropped.
+    pub drop_stale: bool = true
+    /// A booking needs a "yes" given after its details were actually played.
+    pub commit_gate: bool = true
+    /// The agent's own voice coming back through the microphone is ignored.
+    pub echo_filter: bool = true
+}
+
+pub fn Policy.naive() -> Policy {
+    Policy { backchannel: false, drop_stale: false, commit_gate: false, echo_filter: false }
+}
+
+@derive(Eq, Hash, std.Json)
+pub struct State {
+    /// Turn number. Every reply and playback callback carries it.
+    pub gen: u64 = 0
+    pub speaking: bool = false
+    pub reply: str = ""
+    /// Bytes of `reply` that have been played.
+    pub heard: u64 = 0
+    /// Where the booking details end inside `reply`; 0 if it states none.
+    pub details_end: u64 = 0
+    /// Slot the current reply reads back; 0 if none.
+    pub reading: u64 = 0
+    /// Slot the caller has fully heard read back; 0 if none.
+    pub armed: u64 = 0
+    pub day: u64 = 0
+    pub hour: u64 = 0
+    /// Slot of the last committed booking; 0 if none. A new commit replaces it.
+    pub booked: u64 = 0
+}
+
+/// `kind` is one of:
+///   "partial"  interim transcript (`text`)
+///   "final"    finished utterance (`text`)
+///   "progress" playback reached byte `at` of reply `gen`
+///   "done"     playback of reply `gen` finished
+///   "reply"    an external model's answer for turn `gen` (`text`)
+@derive(std.Json)
+pub struct Event {
+    pub kind: str
+    pub text: str = ""
+    pub gen: u64 = 0
+    pub at: u64 = 0
+}
+
+/// `kind` is one of "speak", "stop", "commit", "heard", "ignored", "dropped".
+@derive(std.Json)
+pub struct Command {
+    pub kind: str
+    pub text: str = ""
+    pub gen: u64 = 0
+    pub details_end: u64 = 0
+    pub slot: u64 = 0
+}
+
+/// A booking slot packed in one number; 0 while incomplete.
+pub fn slot_of(day: u64, hour: u64) -> u64 {
+    if day == 0 || hour == 0 { 0 } else { day * 100 + hour }
+}
+
+pub fn slot_name(slot: u64) -> str {
+    "${day_name(slot / 100)} at ${hour_name(slot % 100)}"
+}
+
+/// The part of the current reply the caller has heard.
+pub fn heard_text(s: State) -> str {
+    let end = s.reply.floor_char_boundary(std.num.min(s.heard, s.reply.len()))
+    s.reply[0..end].clone()
+}
+
+fn speak(mut s: State, text: str, details_end: u64, reading: u64, mut out: Vec<Command>) {
+    s.speaking = true
+    s.reply = text.clone()
+    s.heard = 0
+    s.details_end = details_end
+    s.reading = reading
+    out.push(Command { kind: "speak", text: text.clone(), gen: s.gen, details_end, slot: reading })
+}
+
+fn say(mut s: State, text: str, mut out: Vec<Command>) {
+    speak(mut s, text, 0, 0, mut out)
+}
+
+/// Read the booking back and ask for a yes.
+fn read_back(mut s: State, mut out: Vec<Command>) {
+    let slot = slot_of(s.day, s.hour)
+    let details = "Just to confirm, ${slot_name(slot)}."
+    let text = "$details Should I book it?"
+    speak(mut s, text, details.len(), slot, mut out)
+}
+
+fn stop(mut s: State, mut out: Vec<Command>) {
+    if !s.speaking { return }
+    s.speaking = false
+    out.push(Command { kind: "stop", gen: s.gen })
+    // Only what was played goes into the conversation history.
+    out.push(Command { kind: "heard", text: heard_text(s), gen: s.gen })
+}
+
+fn ignore(reason: str, mut out: Vec<Command>) {
+    out.push(Command { kind: "ignored", text: reason.clone() })
+}
+
+fn on_partial(p: Policy, mut s: State, text: str, mut out: Vec<Command>) {
+    if !s.speaking { return }
+    if p.echo_filter && is_echo(text, s.reply) {
+        ignore("echo", mut out)
+    } else if p.backchannel && is_backchannel(text) {
+        ignore("backchannel", mut out)
+    } else {
+        stop(mut s, mut out)
+        s.gen += 1
+    }
+}
+
+fn on_final(p: Policy, mut s: State, text: str, mut out: Vec<Command>) {
+    if s.speaking {
+        if p.echo_filter && is_echo(text, s.reply) {
+            ignore("echo", mut out)
+            return
+        }
+        // "okay" over the agent's voice is only an answer once the caller has
+        // heard what they would be saying yes to.
+        let answering = s.armed != 0 && s.armed == slot_of(s.day, s.hour) && is_yes(text)
+        if p.backchannel && is_backchannel(text) && !answering {
+            ignore("backchannel", mut out)
+            return
+        }
+    } else if words(text).is_empty() {
+        return
+    }
+    stop(mut s, mut out)
+    s.gen += 1
+
+    let day = day_of(text)
+    let hour = hour_of(text)
+    if day != 0 || hour != 0 {
+        if day != 0 { s.day = day }
+        if hour != 0 { s.hour = hour }
+        if slot_of(s.day, s.hour) != s.armed { s.armed = 0 }
+    }
+    let slot = slot_of(s.day, s.hour)
+
+    if is_yes(text) && day == 0 && hour == 0 && slot != 0 {
+        if s.booked == slot {
+            say(mut s, "You're already booked for ${slot_name(slot)}.", mut out)
+        } else if !p.commit_gate || s.armed == slot {
+            s.booked = slot
+            out.push(Command { kind: "commit", text: slot_name(slot), gen: s.gen, slot })
+            say(mut s, "Done. You're booked for ${slot_name(slot)}.", mut out)
+        } else {
+            read_back(mut s, mut out)
+        }
+    } else if is_no(text) && day == 0 && hour == 0 {
+        s.armed = 0
+        say(mut s, "Okay, I won't book that. Which day and time would you like?", mut out)
+    } else if s.day == 0 && s.hour == 0 {
+        say(mut s, "I can book you an appointment. Which day and time would you like?", mut out)
+    } else if s.day == 0 {
+        say(mut s, "Which day would you like at ${hour_name(s.hour)}?", mut out)
+    } else if s.hour == 0 {
+        say(mut s, "What time on ${day_name(s.day)}?", mut out)
+    } else if s.booked == slot {
+        say(mut s, "You're already booked for ${slot_name(slot)}.", mut out)
+    } else {
+        read_back(mut s, mut out)
+    }
+}
+
+fn on_playback(p: Policy, mut s: State, e: Event, mut out: Vec<Command>) {
+    if p.drop_stale && (e.gen != s.gen || !s.speaking) {
+        out.push(Command { kind: "dropped", text: "stale ${e.kind}", gen: e.gen })
+        return
+    }
+    let done = e.kind == "done"
+    let at = if done { s.reply.len() } else { std.num.min(e.at, s.reply.len()) }
+    if at > s.heard { s.heard = at }
+    if s.reading != 0 && s.heard >= s.details_end { s.armed = s.reading }
+    if done { s.speaking = false }
+}
+
+/// Apply one event. The only entry point of the engine.
+pub fn step(p: Policy, mut s: State, e: Event) -> Vec<Command> {
+    let out: Vec<Command> = []
+    match e.kind {
+        "partial" => on_partial(p, mut s, e.text, mut out),
+        "final" => on_final(p, mut s, e.text, mut out),
+        "progress" | "done" => on_playback(p, mut s, e, mut out),
+        "reply" => {
+            if p.drop_stale && e.gen != s.gen {
+                out.push(Command { kind: "dropped", text: "stale reply", gen: e.gen })
+            } else {
+                say(mut s, e.text, mut out)
+            }
+        }
+        _ => ignore("unknown event", mut out),
+    }
+    out
+}
