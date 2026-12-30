@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" font-family="Comic Sans MS, Comic Neue, Chalkboard SE, Trebuchet MS, sans-serif">
+<title>A three-panel comic: a robot books before the caller has heard the details, then TurnGuard makes it wait.</title>
+<style>.blink{animation:b 1.2s steps(2,start) infinite}.stamp{animation:s 2.4s ease-in-out infinite;transform-origin:600px 240px}@keyframes b{to{fill:#ef476f}}@keyframes s{0%,70%,100%{transform:scale(1)}80%{transform:scale(1.14)}}@media (prefers-reduced-motion:reduce){.blink,.stamp{animation:none}}</style>
+<rect width="1200" height="500" rx="16" fill="#fdf6e3"/>
+<rect x="15" y="15" width="380" height="470" rx="12" fill="#e0f4ff" stroke="#2b2d42" stroke-width="4"/>
+<text x="205" y="48" font-size="21" font-weight="800" fill="#2b2d42" text-anchor="middle" >1. The eager caller</text>
+<line x1="35" y1="440" x2="375" y2="440" stroke="#2b2d42" stroke-width="3" stroke-linecap="round"/>
+<rect x="410" y="15" width="380" height="470" rx="12" fill="#ffe3e8" stroke="#2b2d42" stroke-width="4"/>
+<text x="600" y="48" font-size="21" font-weight="800" fill="#2b2d42" text-anchor="middle" >2. Without TurnGuard</text>
+<line x1="430" y1="440" x2="770" y2="440" stroke="#2b2d42" stroke-width="3" stroke-linecap="round"/>
+<rect x="805" y="15" width="380" height="470" rx="12" fill="#e6f9e9" stroke="#2b2d42" stroke-width="4"/>
+<text x="995" y="48" font-size="21" font-weight="800" fill="#2b2d42" text-anchor="middle" >3. With TurnGuard</text>
+<line x1="825" y1="440" x2="1165" y2="440" stroke="#2b2d42" stroke-width="3" stroke-linecap="round"/>
+<rect x="35" y="70" width="240" height="76" rx="18" fill="#fff" stroke="#2b2d42" stroke-width="3"/>
+<path d="M108 144 L120 260 L132 144" fill="#fff" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+<rect x="107" y="140" width="26" height="5" fill="#fff"/>
+<text x="155.0" y="103.33333333333333" font-size="16" font-weight="600" fill="#2b2d42" text-anchor="middle" >Just to confirm,</text>
+<text x="155.0" y="123.33333333333333" font-size="16" font-weight="600" fill="#2b2d42" text-anchor="middle" >Tuesday at...</text>
+<rect x="215" y="165" width="160" height="56" rx="18" fill="#fff3b0" stroke="#2b2d42" stroke-width="3"/>
+<path d="M288 219 L300 292 L312 219" fill="#fff3b0" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+<rect x="287" y="215" width="26" height="5" fill="#fff3b0"/>
+<text x="295.0" y="199.0" font-size="18" font-weight="600" fill="#2b2d42" text-anchor="middle" >YES YES YES</text>
+<g transform="translate(105 360)" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round">
+<line x1="0" y1="-52" x2="0" y2="-72"/><circle class="blink" cx="0" cy="-78" r="7" fill="#ffd166"/>
+<rect x="-48" y="-52" width="96" height="76" rx="20" fill="#8ecae6"/>
+<rect x="-60" y="-28" width="12" height="28" rx="5" fill="#219ebc"/><rect x="48" y="-28" width="12" height="28" rx="5" fill="#219ebc"/>
+<rect x="-32" y="30" width="64" height="50" rx="12" fill="#8ecae6"/><circle cx="0" cy="54" r="9" fill="#ffd166"/>
+<circle cx="-17" cy="-20" r="7" fill="#2b2d42"/><circle cx="17" cy="-20" r="7" fill="#2b2d42"/>
+<ellipse cx="0" cy="3" rx="11" ry="9" fill="#2b2d42"/>
+</g>
+<g transform="translate(305 358)" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round">
+<path d="M-40 82 q0 -52 40 -52 t40 52 z" fill="#f4a261"/>
+<circle cx="0" cy="-10" r="38" fill="#ffdcb5"/>
+<path d="M-38 -16 q0 -40 40 -38 q34 0 36 34 q-22 2 -36 -16 q-10 18 -40 20 z" fill="#6d4c41"/>
+<circle cx="-13" cy="-8" r="4" fill="#2b2d42"/><circle cx="13" cy="-8" r="4" fill="#2b2d42"/>
+<path d="M-14 10 q14 14 28 0" fill="none" stroke-linecap="round"/>
+<rect x="30" y="-6" width="16" height="34" rx="6" fill="#457b9d" transform="rotate(18 38 10)"/>
+</g>
+<text x="205" y="468" font-size="14" font-weight="500" fill="#2b2d42" text-anchor="middle" >(has not heard the time)</text>
+<rect x="430" y="70" width="230" height="56" rx="18" fill="#fff" stroke="#2b2d42" stroke-width="3"/>
+<path d="M488 124 L500 262 L512 124" fill="#fff" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+<rect x="487" y="120" width="26" height="5" fill="#fff"/>
+<text x="545.0" y="103.33333333333333" font-size="16" font-weight="600" fill="#2b2d42" text-anchor="middle" >BOOKED! Next!</text>
+<rect x="590" y="150" width="205" height="76" rx="18" fill="#fff" stroke="#2b2d42" stroke-width="3"/>
+<path d="M688 224 L700 294 L712 224" fill="#fff" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+<rect x="687" y="220" width="26" height="5" fill="#fff"/>
+<text x="692.5" y="183.33333333333334" font-size="16" font-weight="600" fill="#2b2d42" text-anchor="middle" >Booked WHAT?</text>
+<text x="692.5" y="203.33333333333334" font-size="16" font-weight="600" fill="#2b2d42" text-anchor="middle" >For WHEN?!</text>
+<g transform="translate(500 360)" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round">
+<line x1="0" y1="-52" x2="0" y2="-72"/><circle class="blink" cx="0" cy="-78" r="7" fill="#ffd166"/>
+<rect x="-48" y="-52" width="96" height="76" rx="20" fill="#8ecae6"/>
+<rect x="-60" y="-28" width="12" height="28" rx="5" fill="#219ebc"/><rect x="48" y="-28" width="12" height="28" rx="5" fill="#219ebc"/>
+<rect x="-32" y="30" width="64" height="50" rx="12" fill="#8ecae6"/><circle cx="0" cy="54" r="9" fill="#ffd166"/>
+<path d="M-28 -24 q10 -12 20 0 M8 -24 q10 -12 20 0" fill="none" stroke-linecap="round"/>
+<path d="M-22 -4 q22 26 44 0 z" fill="#fff"/>
+</g>
+<g transform="translate(700 358)" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round">
+<path d="M-40 82 q0 -52 40 -52 t40 52 z" fill="#f4a261"/>
+<circle cx="0" cy="-10" r="38" fill="#ffdcb5"/>
+<path d="M-38 -16 q0 -40 40 -38 q34 0 36 34 q-22 2 -36 -16 q-10 18 -40 20 z" fill="#6d4c41"/>
+<circle cx="-13" cy="-8" r="9" fill="#fff"/><circle cx="13" cy="-8" r="9" fill="#fff"/>
+<circle cx="-13" cy="-8" r="3" fill="#2b2d42"/><circle cx="13" cy="-8" r="3" fill="#2b2d42"/>
+<ellipse cx="0" cy="14" rx="9" ry="11" fill="#2b2d42"/>
+<rect x="30" y="-6" width="16" height="34" rx="6" fill="#457b9d" transform="rotate(18 38 10)"/>
+</g>
+<g class="stamp"><g transform="rotate(-12 600 262)"><rect x="535" y="240" width="130" height="44" rx="6" fill="#fff" stroke="#d90429" stroke-width="5"/>
+<text x="600" y="271" font-size="26" font-weight="900" fill="#d90429" text-anchor="middle" >3 A.M.?</text>
+</g></g>
+<text x="600" y="468" font-size="14" font-weight="500" fill="#2b2d42" text-anchor="middle" >(a calendar is now ruined)</text>
+<rect x="825" y="70" width="245" height="76" rx="18" fill="#fff" stroke="#2b2d42" stroke-width="3"/>
+<path d="M883 144 L895 260 L907 144" fill="#fff" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+<rect x="882" y="140" width="26" height="5" fill="#fff"/>
+<text x="947.5" y="103.33333333333333" font-size="16" font-weight="600" fill="#2b2d42" text-anchor="middle" >...3 PM. Should</text>
+<text x="947.5" y="123.33333333333333" font-size="16" font-weight="600" fill="#2b2d42" text-anchor="middle" >I book it?</text>
+<rect x="1045" y="165" width="130" height="56" rx="18" fill="#fff3b0" stroke="#2b2d42" stroke-width="3"/>
+<path d="M1093 219 L1105 292 L1117 219" fill="#fff3b0" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+<rect x="1092" y="215" width="26" height="5" fill="#fff3b0"/>
+<text x="1110.0" y="199.0" font-size="18" font-weight="600" fill="#2b2d42" text-anchor="middle" >Yes!</text>
+<rect x="905" y="184" width="130" height="48" rx="18" fill="#d8f3dc" stroke="#2b2d42" stroke-width="3"/>
+<path d="M973 230 L985 310 L997 230" fill="#d8f3dc" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round"/>
+<rect x="972" y="226" width="26" height="5" fill="#d8f3dc"/>
+<text x="970.0" y="212.66666666666666" font-size="14" font-weight="600" fill="#2b2d42" text-anchor="middle" >Now it counts.</text>
+<g transform="translate(895 360)" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round">
+<line x1="0" y1="-52" x2="0" y2="-72"/><circle class="blink" cx="0" cy="-78" r="7" fill="#ffd166"/>
+<rect x="-48" y="-52" width="96" height="76" rx="20" fill="#8ecae6"/>
+<rect x="-60" y="-28" width="12" height="28" rx="5" fill="#219ebc"/><rect x="48" y="-28" width="12" height="28" rx="5" fill="#219ebc"/>
+<rect x="-32" y="30" width="64" height="50" rx="12" fill="#8ecae6"/><circle cx="0" cy="54" r="9" fill="#ffd166"/>
+<circle cx="-17" cy="-20" r="7" fill="#2b2d42"/><circle cx="17" cy="-20" r="7" fill="#2b2d42"/>
+<ellipse cx="0" cy="3" rx="11" ry="9" fill="#2b2d42"/>
+</g>
+<g transform="translate(985 352)" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round">
+<path d="M0 -34 L32 -22 Q30 22 0 38 Q-30 22 -32 -22 Z" fill="#80ed99"/>
+<circle cx="-10" cy="-8" r="4" fill="#2b2d42"/><circle cx="10" cy="-8" r="4" fill="#2b2d42"/>
+<path d="M-10 8 q10 8 20 0" fill="none" stroke-linecap="round"/>
+</g>
+<g transform="translate(1095 358)" stroke="#2b2d42" stroke-width="3" stroke-linejoin="round">
+<path d="M-40 82 q0 -52 40 -52 t40 52 z" fill="#f4a261"/>
+<circle cx="0" cy="-10" r="38" fill="#ffdcb5"/>
+<path d="M-38 -16 q0 -40 40 -38 q34 0 36 34 q-22 2 -36 -16 q-10 18 -40 20 z" fill="#6d4c41"/>
+<circle cx="-13" cy="-8" r="4" fill="#2b2d42"/><circle cx="13" cy="-8" r="4" fill="#2b2d42"/>
+<path d="M-14 10 q14 14 28 0" fill="none" stroke-linecap="round"/>
+<rect x="30" y="-6" width="16" height="34" rx="6" fill="#457b9d" transform="rotate(18 38 10)"/>
+</g>
+<text x="995" y="468" font-size="14" font-weight="500" fill="#2b2d42" text-anchor="middle" >(heard it, meant it, booked it)</text>
+</svg>

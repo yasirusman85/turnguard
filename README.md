@@ -1,13 +1,33 @@
-# TurnGuard
+<div align="center">
 
-**A voice agent should only act on a "yes" to something the caller actually heard.**
+# 🛡️ TurnGuard
 
-TurnGuard is a small voice booking agent and turn engine written in
-[Blood](https://github.com/anomalyco/blood), Anomaly's new language. The same
-engine runs natively, in the browser as WebAssembly, and inside Blood's model
-checker.
+### Your voice agent heard "yes". Did your caller hear the question?
+
+![Blood 0.0.28](https://img.shields.io/badge/Blood-0.0.28-d90429?style=for-the-badge)
+![WebAssembly](https://img.shields.io/badge/WebAssembly-ready-654ff0?style=for-the-badge&logo=webassembly&logoColor=white)
+![Model checked](https://img.shields.io/badge/turn_logic-model_checked-2a9d8f?style=for-the-badge)
+![API keys](https://img.shields.io/badge/API_keys-none-ffb703?style=for-the-badge)
+
+[The problem](#the-problem) · [Try it](#try-it) · [How it works](#how-it-works) · [The proof](#what-the-model-checker-proves) · [Audit your agent](#audit-your-own-agent) · [Limits](#limits)
+
+<img src="docs/comic.svg" alt="Comic: a caller says yes before hearing the time. Without TurnGuard the robot books 3 A.M. With TurnGuard it waits for a yes after the details." width="100%">
+
+</div>
+
+**TurnGuard is a voice booking agent with one stubborn rule: it only acts on a
+"yes" to something the caller actually heard.** It is written in
+[Blood](https://github.com/anomalyco/blood), Anomaly's new language, and the
+same engine runs natively, in the browser as WebAssembly, and inside Blood's
+model checker.
+
+<details>
+<summary><b>📸 See the browser demo</b></summary>
+<br>
 
 ![The browser demo](docs/demo.png)
+
+</details>
 
 ## The problem
 
@@ -44,6 +64,8 @@ together, but that is a search result, not proof that none exists:
 
 ## Try it
 
+> 🎧 Headphones on, or the agent may end up interrupting itself.
+
 The compiled WebAssembly is included, so the demo needs no install and no API key:
 
 ```bash
@@ -56,6 +78,23 @@ again. You can also type instead of speaking.
 
 Speech recognition and voice come from the browser. Chrome may send microphone
 audio to Google for recognition.
+
+## How it works
+
+```mermaid
+flowchart LR
+    mic([🎙️ Caller speaks]) --> stt[Browser speech recognition]
+    stt --> engine{{🛡️ TurnGuard engine<br/>Blood to WebAssembly}}
+    engine -->|speak or stop| tts[🔊 Browser voice]
+    tts -->|how much was played| engine
+    engine -->|yes after the details were heard| book[(📅 Booking)]
+```
+
+| The caller does this | A naive loop | TurnGuard |
+|---|---|---|
+| Says "mm hmm" | 🛑 Stops talking | 🗣️ Carries on |
+| Says "yes" before the details | 📅 Books it | ✋ Waits |
+| A cancelled reply reports "done" | 😵 Believes it | 🗑️ Drops it |
 
 ## Build and test
 
